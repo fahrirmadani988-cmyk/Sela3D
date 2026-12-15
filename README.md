@@ -1,6 +1,6 @@
 # Sela 3D
 
-Editor model 3D offline untuk Windows x64 dan Android landscape. Mesin mesh ditulis dengan Rust dan dikompilasi ke WebAssembly. Three.js menampilkan viewport WebGL 2. Windows memakai jendela Rust (Tao dan Wry) dengan WebView2, Android memakai Activity Java dan Android System WebView.
+[Buka Sela 3D di browser](https://sela3d.vercel.app). Editor model 3D ini juga bisa dipakai offline di Windows x64 dan Android landscape. Mesin mesh ditulis dengan Rust dan dikompilasi ke WebAssembly. Three.js menampilkan viewport WebGL 2. Windows memakai jendela Rust (Tao dan Wry) dengan WebView2, Android memakai Activity Java dan Android System WebView.
 
 ## Mulai
 
@@ -9,6 +9,20 @@ Editor model 3D offline untuk Windows x64 dan Android landscape. Mesin mesh ditu
 - **Browser** — buka `Sela3D.html` di Chromium modern yang mengizinkan file lokal. Alternatif untuk pengembangan, layani folder dist dengan `python3 -m http.server 8080 -d dist`.
 
 Contoh robot Kibo memiliki 31 bagian yang dapat diedit terpisah. Buka menu folder untuk membuat proyek kosong. Tekan **+** untuk kubus, bola, silinder, kerucut, torus, atau bidang. Seret latar untuk orbit. Gunakan dua jari untuk menggeser atau mencubit. Pada HP tekan ikon panel kanan untuk hierarki dan properti.
+
+## Pengaturan dan akun
+
+Semua alat bisa dipakai sebagai tamu. Klik ikon pengaturan di sebelah akun, lalu pilih tema Batu, Pasir atau Arang. Warna aksen, latar viewport, grid, bayangan, resolusi dan kecepatan orbit bisa diubah kapan saja. Pilih Hemat dan matikan bayangan jika HP terasa lambat.
+
+Di tab Akun, tombol **Masuk dengan Google** membuka browser. Setelah login, kembali ke editor dalam tiga menit. Preferensi dan cadangan terakhir disimpan per profil di perangkat yang sama. Login tidak menyinkronkan file. Proyek yang sedang dibuka tetap terlihat saat berganti profil. Simpan file .sela sebelum menutup editor.
+
+## MCP di Vercel
+
+Hubungkan klien MCP ke `https://sela3d.vercel.app/mcp` dengan transport Streamable HTTP tanpa autentikasi. Contoh permintaan untuk asisten yang sudah terhubung
+
+> Gunakan get_palette dengan nama hutan, lalu buat rumah kecil dari kubus dan kerucut dengan create_scene. Berikan tautan hasilnya.
+
+Buka tautan tersebut di browser atau tempel di **Pengaturan → MCP**. Simpan proyek lama dahulu. Tautan memuat susunan hingga 36 objek dasar. Siapa pun yang menerima tautan bisa melihat adegan itu. Alat inspect_scene membaca susunan dari tautan. Server tidak mengakses file lokal.
 
 ## Pengeditan
 
@@ -34,6 +48,10 @@ npm ci
 npm test
 npm run build
 ```
+
+Untuk Vercel, `npm run build:web` menggunakan salinan mesin Rust di web/kernel.wasm. Setelah mengubah mesin, jalankan `npm run build` lalu salin target/wasm32-unknown-unknown/release/sela_kernel.wasm ke web/kernel.wasm. Deploy dari root repo dengan pengaturan vercel.json.
+
+Untuk mengaktifkan login, buat OAuth Client ID jenis **Web application** di [Google Auth Platform](https://console.cloud.google.com/auth/clients). Tambahkan `https://sela3d.vercel.app` ke Authorized JavaScript origins. Atur variabel produksi `GOOGLE_CLIENT_ID` di Vercel dan deploy ulang. Client secret tidak diperlukan. Jika aplikasi Google masih dalam mode pengujian, daftarkan akun penguji.
 
 Untuk Windows, jalankan `cargo build --release --locked --manifest-path windows/Cargo.toml` dengan toolchain MSVC. EXE berada di windows/target/release. Untuk cross-compile Linux gunakan target x86_64-pc-windows-gnu dan MinGW-w64, lalu sertakan WebView2Loader.dll x64 dari webview2-com-sys.
 

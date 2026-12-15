@@ -52,6 +52,13 @@ import {
   Dot,
   ArrowUpFromLine,
   MonitorPlay,
+  Settings2,
+  CircleUserRound,
+  Check,
+  Clipboard,
+  SlidersHorizontal,
+  Cable,
+  LogOut,
 } from "lucide";
 const icons = {
   Folder,
@@ -98,6 +105,13 @@ const icons = {
   Dot,
   ArrowUpFromLine,
   MonitorPlay,
+  Settings2,
+  CircleUserRound,
+  Check,
+  Clipboard,
+  SlidersHorizontal,
+  Cable,
+  LogOut,
 };
 const cloneKeys = (ks) => ks.map((k) => ({ f: k.f, v: [...k.v] }));
 const $ = (s) => document.getElementById(s),
@@ -212,11 +226,11 @@ let selected,
   overlay = null,
   dirty = true;
 const palette = [
-  "#ff832c",
-  "#ffc94b",
-  "#63e9c1",
-  "#529cff",
-  "#af86ff",
+  "#bd816a",
+  "#c9a66f",
+  "#96ac9f",
+  "#869db2",
+  "#aa96b4",
   "#edece6",
   "#222938",
 ];
@@ -246,11 +260,11 @@ function add(name, g, color, position = [0, 0, 0], smooth = false) {
   return m;
 }
 function robot() {
-  const orange = "#ff792c",
+  const orange = "#b56a43",
     white = "#f5eede",
     dark = "#202835",
     joint = "#424d5a",
-    light = "#77ffeb";
+    light = "#bbd1cf";
   const box = (name, s, p, r, c) =>
     add(name, new RoundedBoxGeometry(...s, 3, r), c, p, true);
   const ball = (name, r, p, c) =>
@@ -278,7 +292,7 @@ function robot() {
       0.06,
       light,
     );
-    eye.material.emissive.set("#39bfac");
+    eye.material.emissive.set("#1c2729");
     rod("Engsel" + side, 0.41, 0.19, [d * 1.19, 3.01, 0], joint, true);
     rod("Audio" + side, 0.335, 0.18, [d * 1.31, 3.01, 0], white, true);
     rod("Tutup" + side, 0.207, 0.028, [d * 1.41, 3.01, 0], orange, true);
@@ -441,7 +455,7 @@ function select(o) {
     outline = null;
   }
   if (o?.visible) {
-    outline = new T.BoxHelper(o, 0x76eec3);
+    outline = new T.BoxHelper(o, prefs.accent);
     outline.material.transparent = true;
     outline.material.opacity = 0.42;
     outline.material.depthTest = false;
@@ -602,7 +616,7 @@ function detail() {
       let l = document.createElement("label");
       l.innerHTML =
         '<b style="color:' +
-        ["#ff828a", "#8ee0a2", "#79adff"][j] +
+        ["#d59b96", "#a1bca5", "#9db3cf"][j] +
         '">' +
         "XYZ"[j] +
         '</b><input type="number" step="' +
@@ -1036,7 +1050,7 @@ function download(name, content, mime) {
 $("save").onclick = () => {
   let data = encode();
   try {
-    localStorage.setItem("sela-project", data);
+    localStorage.setItem(projectKey(), data);
   } catch {
     toast("Cadangan lokal penuh. Simpan file ke perangkat.");
   }
@@ -1183,7 +1197,7 @@ $("file").onclick = () =>
       "refresh-cw",
       () => {
         try {
-          loadData(localStorage.getItem("sela-project"));
+          loadData(localStorage.getItem(projectKey()));
         } catch {
           toast("Belum ada simpanan lokal");
         }
@@ -1324,6 +1338,43 @@ window.onkeydown = (e) => {
     $(id)?.click();
   }
 };
+import { decodeRecipe, shapes } from "./recipe.mjs";
+import { preferences, setup, projectKey } from "./settings.js";
+let prefs = preferences();
+function applyPrefs(next) {
+  prefs = next;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, prefs.quality));
+  renderer.shadowMap.enabled = prefs.shadows;
+  ground.visible = prefs.shadows;
+  nodes().forEach((o) => (o.material.needsUpdate = true));
+  orbit.rotateSpeed = prefs.speed;
+  grid.visible = prefs.grid;
+  $("grid").classList.toggle("on", grid.visible);
+  if (outline) outline.material.color.set(prefs.accent);
+  resize();
+}
+function openRecipe(link) {
+  const recipe = decodeRecipe(link);
+  before();
+  editMode = false;
+  restore({ project: recipe.name, frame: 0, power: 2.25, objects: [] });
+  for (const obj of recipe.objects) {
+    const m = add(
+      obj.name,
+      geometry(read(W.create(shapes.indexOf(obj.shape)))),
+      obj.color,
+      obj.position,
+    );
+    m.scale.fromArray(obj.scale);
+    m.rotation.set(...obj.rotation.map(T.MathUtils.degToRad));
+  }
+  home();
+  tools("pick");
+  $("focus").click();
+  select(nodes()[0]);
+  toast("Adegan MCP dibuka");
+}
+setup({ applyPrefs, openRecipe, refresh, toast });
 if (innerWidth <= 820) $("inspector").hidden = true;
 home();
 resize();
@@ -1331,3 +1382,11 @@ selected = robot();
 tools("pick");
 outline.visible = false;
 loop(0);
+
+if (location.hash.startsWith("#scene=")) {
+  try {
+    openRecipe(location.hash);
+  } catch {
+    toast("Tautan adegan tidak valid");
+  }
+}

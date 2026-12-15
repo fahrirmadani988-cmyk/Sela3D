@@ -21,6 +21,12 @@ fn main() {
     let mut context = wry::WebContext::new(Some(path.join("profile")));
     let _view = wry::WebViewBuilder::new_with_web_context(&mut context)
         .with_url(url.as_str())
+        .with_ipc_handler(|req| {
+            let code = req.body();
+            if code.len() == 64 && code.bytes().all(|ch| ch.is_ascii_hexdigit()) {
+                let _ = open::that_detached(format!("https://sela3d.vercel.app/login.html#{code}"));
+            }
+        })
         .with_navigation_handler(|uri| uri.starts_with("file:") || uri.starts_with("blob:"))
         .build(&window)
         .unwrap();

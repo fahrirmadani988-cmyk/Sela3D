@@ -29,7 +29,11 @@ const font = [400, 600]
 const code = js
   .replace(
     "__KERNEL__",
-    b64("target/wasm32-unknown-unknown/release/sela_kernel.wasm"),
+    b64(
+      process.argv.includes("--web")
+        ? "web/kernel.wasm"
+        : "target/wasm32-unknown-unknown/release/sela_kernel.wasm",
+    ),
   )
   .replace(/<\/script/gi, "<\\/script");
 fs.mkdirSync("dist", { recursive: true });
@@ -45,3 +49,4 @@ fs.writeFileSync(
     licenses.replaceAll("--", "—") +
     "-->",
 );
+fs.copyFileSync("web/login.html", "dist/login.html");

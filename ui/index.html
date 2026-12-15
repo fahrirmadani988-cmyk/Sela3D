@@ -1,11 +1,11 @@
 <!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; img-src blob: data:; font-src data:; connect-src blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; img-src blob: data:; font-src data:; connect-src blob: data: https://sela3d.vercel.app">
 <title>Sela 3D</title><style>/*STYLE*/</style>
 <body><header>
-<div class="brand"><svg width="29" height="30" viewBox="0 0 32 32"><path fill="#74F6C6" d="M16 0 31 8 22 13 16 10 9 14 1 9Z M1 11 16 19 31 11 31 20 16 29 1 21Z"/></svg><b>Sela<span>3D</span></b></div>
+<div class="brand"><svg width="29" height="30" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0 31 8 22 13 16 10 9 14 1 9Z M1 11 16 19 31 11 31 20 16 29 1 21Z"/></svg><b>Sela<span>3D</span></b></div>
 <button id="file"><i data-lucide="folder"></i><span id="project">Kibo</span><i data-lucide="chevron-down"></i></button>
 <div class="tabs"><button id="obj" class="on">Objek</button><button id="mesh">Mesh</button></div>
-<div class="right"><button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button><button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button><button id="save" title="Simpan proyek"><i data-lucide="save"></i></button><button id="export" class="cta" title="Ekspor"><i data-lucide="upload"></i><span>Ekspor</span></button></div>
+<div class="right"><button id="prefs" aria-label="Pengaturan" title="Pengaturan"><i data-lucide="settings-2"></i></button><button id="account" title="Akun"><i data-lucide="circle-user-round"></i><span>Tamu</span></button><button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button><button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button><button id="save" title="Simpan proyek"><i data-lucide="save"></i></button><button id="export" class="cta" title="Ekspor"><i data-lucide="upload"></i><span>Ekspor</span></button></div>
 </header>
 <main><section id="viewport"><canvas id="view"></canvas>
 <div class="camera"><button id="persp">Perspektif <i data-lucide="chevron-down"></i></button><span id="stat"></span></div>

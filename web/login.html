@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><meta name="referrer" content="no-referrer" /><title>Masuk · Sela 3D</title>
+  <style>
+    body {
+      background: #20222a;
+      color: #eeece7;
+      font: 16px/1.6 system-ui;
+      display: grid;
+      place-items: center;
+      min-height: 90vh;
+      margin: 0;
+    }
+    main {
+      padding: 30px;
+      width: min(330px, 75vw);
+      background: #30333a;
+      border-radius: 18px;
+    }
+    h1 {
+      font-size: 24px;
+    }
+    b {
+      color: #dbb699;
+    }
+    p {
+      color: #c5c9ce;
+    }
+    #google {
+      margin: 22px 0;
+    }
+  </style>
+  <main>
+    <b>SELA 3D</b>
+    <h1>Masuk dengan Google</h1>
+    <p id="msg">
+      Lanjutkan hanya jika kamu memulai login dari perangkat ini. Profil dan
+      preferensi dipakai di perangkat ini.
+    </p>
+    <div id="google"></div>
+  </main>
+  <script>
+    const msg = document.getElementById("msg"),
+      challenge = location.hash.slice(1);
+    history.replaceState(null, "", location.pathname);
+    const fail = () =>
+      (msg.textContent =
+        "Login belum berhasil. Kembali ke editor untuk mencoba lagi.");
+    async function ready() {
+      try {
+        const { client } = await (await fetch("/api/auth")).json();
+        if (!client || !/^[a-f0-9]{64}$/.test(challenge)) return fail();
+        google.accounts.id.initialize({
+          client_id: client,
+          nonce: challenge,
+          auto_select: false,
+          callback: async (result) => {
+            try {
+              const r = await fetch("/api/auth", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  challenge,
+                  credential: result.credential,
+                }),
+              });
+              if (!r.ok) return fail();
+              document.getElementById("google").hidden = true;
+              msg.textContent =
+                "Berhasil. Kembali ke aplikasi Sela 3D untuk melanjutkan.";
+            } catch {
+              fail();
+            }
+          },
+        });
+        google.accounts.id.renderButton(document.getElementById("google"), {
+          type: "standard",
+          shape: "pill",
+          size: "large",
+          locale: "id",
+        });
+      } catch {
+        fail();
+      }
+    }
+  </script>
+  <script
+    src="https://accounts.google.com/gsi/client"
+    async
+    onload="ready()"
+    onerror="fail()"
+  ></script>
+</html>

@@ -1,8 +1,9 @@
 [package]
 name="sela3d"
-version="0.1.0"
+version="0.2.0"
 edition="2021"
 [dependencies]
+open="5"
 wry = "=0.53.5"
 tao = "=0.34.5"
 url="2"

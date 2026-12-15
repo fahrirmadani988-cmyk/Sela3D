@@ -23,6 +23,15 @@ public class MainActivity extends Activity {
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
     }
     public final class Files {
+        @JavascriptInterface public void login(String challenge) {
+            if (!challenge.matches("[a-f0-9]{64}")) return;
+            runOnUiThread(() -> {
+                try {
+                    Uri url = Uri.parse("https://sela3d.vercel.app/login.html#" + challenge);
+                    startActivity(new Intent(Intent.ACTION_VIEW, url));
+                } catch (Exception e) { notifyUser("Browser tidak tersedia"); }
+            });
+        }
         @JavascriptInterface public void save(String name,String encoded) {
             if(encoded.length()>33000000 || !name.matches("[A-Za-z0-9_. -]+[.](glb|obj|png|sela)"))return;
             final byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
@@ -47,7 +56,7 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setBlockNetworkLoads(true);
+        s.setBlockNetworkLoads(false);
         page.addJavascriptInterface(new Files(),"Sela");
         page.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){ return true; }
