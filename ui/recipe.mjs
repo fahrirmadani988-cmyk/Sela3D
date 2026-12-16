@@ -34,10 +34,42 @@ export function checkRecipe(x) {
     )
       throw Error("Objek tidak valid");
   }
+  if (x.motion !== undefined) {
+    if (!Array.isArray(x.motion) || x.motion.length < 1 || x.motion.length > 12)
+      throw Error("Jumlah trek tidak valid");
+    const seen = new Set();
+    for (const track of x.motion) {
+      if (
+        !Number.isInteger(track?.object) ||
+        !x.objects[track.object] ||
+        seen.has(track.object) ||
+        !Array.isArray(track.keys) ||
+        track.keys.length < 2 ||
+        track.keys.length > 16
+      )
+        throw Error("Trek tidak valid");
+      seen.add(track.object);
+      let last = -1;
+      for (const k of track.keys) {
+        if (
+          !Number.isInteger(k?.frame) ||
+          k.frame <= last ||
+          k.frame > 120 ||
+          (k.position !== undefined && !vec(k.position, -50, 50)) ||
+          (k.rotation !== undefined && !vec(k.rotation, -1440, 1440)) ||
+          (k.scale !== undefined && !vec(k.scale, 0.01, 30)) ||
+          !(k.position || k.rotation || k.scale)
+        )
+          throw Error("Keyframe tidak valid");
+        last = k.frame;
+      }
+    }
+  }
   return x;
 }
 export function encodeRecipe(recipe) {
   const bytes = new TextEncoder().encode(JSON.stringify(checkRecipe(recipe)));
+  if (bytes.length > 18000) throw Error("Tautan terlalu panjang");
   return btoa(String.fromCharCode(...bytes))
     .replaceAll("+", "-")
     .replaceAll("/", "_")

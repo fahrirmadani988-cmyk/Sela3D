@@ -1,3 +1,4 @@
+import { monitor } from "./monitor.js";
 const host = "https://sela3d.vercel.app",
   endpoint = host + "/api/auth";
 const themes = {
@@ -173,7 +174,8 @@ export function setup({ applyPrefs, openRecipe, refresh, toast }) {
       area.innerHTML =
         '<h3>Server MCP · Vercel</h3><p>Gunakan alamat ini di klien MCP dengan transport Streamable HTTP. Tidak perlu akun.</p><input readonly id="server" value="' +
         host +
-        '/mcp"><button class="secondary" id="copyURL">Salin alamat server</button><p>Gunakan create_scene untuk membuat model, inspect_scene untuk membaca tautan, atau get_palette untuk memilih warna. Server tidak membaca proyek di perangkat.</p><h3>Buka adegan dari MCP</h3><input id="recipe" placeholder="Tempel tautan create_scene"><button class="primary" id="openRecipe">Buka di editor</button><div id="message" role="status"></div>';
+        '/mcp"><button class="secondary" id="copyURL">Salin alamat server</button><p>Gunakan create_scene untuk membuat model, create_animation untuk animasi, inspect_scene untuk membaca tautan, atau get_palette untuk memilih warna. Server tidak membaca proyek di perangkat.</p><h3>Buka adegan dari MCP</h3><input id="recipe" placeholder="Tempel tautan create_scene"><button class="primary" id="openRecipe">Buka di editor</button><div id="message" role="status"></div>';
+      monitor(area, projectKey(), openRecipe);
       $("copyURL").onclick = async () => {
         try {
           await navigator.clipboard.writeText($("server").value);
@@ -260,6 +262,7 @@ export function setup({ applyPrefs, openRecipe, refresh, toast }) {
     dialog.classList.remove("options");
     attempt++;
   });
+  $("mcp").onclick = () => render("mcp");
   $("prefs").onclick = () => render("view");
   $("account").onclick = () => render("user");
   $("grid").addEventListener("click", () => {

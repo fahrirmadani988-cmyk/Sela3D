@@ -59,6 +59,16 @@ import {
   SlidersHorizontal,
   Cable,
   LogOut,
+  Joystick,
+  Activity,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Clapperboard,
+  Paintbrush,
+  Eraser,
+  Video,
 } from "lucide";
 const icons = {
   Folder,
@@ -112,6 +122,16 @@ const icons = {
   SlidersHorizontal,
   Cable,
   LogOut,
+  Joystick,
+  Activity,
+  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Clapperboard,
+  Paintbrush,
+  Eraser,
+  Video,
 };
 const cloneKeys = (ks) => ks.map((k) => ({ f: k.f, v: [...k.v] }));
 const $ = (s) => document.getElementById(s),
@@ -221,6 +241,11 @@ let selected,
   frame = 0,
   running = false,
   project = "Kibo",
+  fps = 24,
+  endFrame = 120,
+  linear = false,
+  autoKey = false,
+  building = false,
   editMode = false,
   hit = null,
   overlay = null,
@@ -331,6 +356,53 @@ function robot() {
   ball("Sinyal", 0.152, [-0.7, 4.325, -0.08], orange);
   return head;
 }
+// Baked poses keep the example editable with the same per-object tracks as user projects.
+function greet() {
+  const neck = new V(0, 2.17, 0),
+    shoulder = new V(0.81, 1.77, 0);
+  const head = /^(Helm|Bingkai|Visor|Optik|Engsel|Audio|Tutup|Antena|Sinyal)/;
+  for (const o of nodes()) {
+    const face = head.test(o.name),
+      arm = /^(Lengan|Sarung) kiri/.test(o.name);
+    if (!face && !arm) continue;
+    for (let f = 0; f <= 120; f += 3) {
+      const t = f / 120,
+        fade = Math.sin(Math.PI * t) ** 2;
+      const v = transform(o),
+        q = new T.Quaternion();
+      let pivot = neck;
+      if (face) {
+        q.setFromEuler(
+          new T.Euler(
+            0.09 * Math.sin(4 * Math.PI * t) * fade,
+            0.38 * fade,
+            0.105 * fade,
+          ),
+        );
+        if (o.name.startsWith("Optik") && (f === 24 || f === 81)) v[7] = 0.08;
+      } else {
+        pivot = shoulder;
+        const a = Math.min(
+          1,
+          Math.max(0, (f - 9) / 24),
+          Math.max(0, (108 - f) / 24),
+        );
+        q.setFromEuler(
+          new T.Euler(
+            -0.15 * a,
+            0,
+            (1.82 + 0.28 * Math.sin(((f - 30) * Math.PI) / 10)) * W.ease(a),
+          ),
+        );
+      }
+      o.position.clone().sub(pivot).applyQuaternion(q).add(pivot).toArray(v, 0);
+      const e = new T.Euler().setFromQuaternion(q.multiply(o.quaternion));
+      v.splice(3, 3, e.x, e.y, e.z);
+      putKey(o, f, v);
+    }
+  }
+}
+
 function home() {
   camera.position.set(5.5, 4.8, 10);
   orbit.target.set(0, 2.15, 0);
@@ -364,12 +436,16 @@ function setT(o, a) {
 function snap() {
   return {
     version: 1,
+    fps,
+    endFrame,
+    linear,
     project,
     frame,
     index: nodes().indexOf(selected),
     power: sun.intensity,
     objects: nodes().map((m) => ({
       name: m.name,
+      block: !!m.userData.block,
       t: transform(m),
       data: m.geometry.attributes.position.array,
       norm: m.userData.smooth ? m.geometry.attributes.normal.array : null,
@@ -396,6 +472,10 @@ function restore(p) {
   gizmo.detach();
   [...nodes()].forEach(dispose);
   project = p.project;
+  fps = p.fps ?? 24;
+  endFrame = p.endFrame ?? 120;
+  linear = !!p.linear;
+  ticks();
   frame = p.frame;
   sun.intensity = p.power;
   for (let a of p.objects) {
@@ -406,7 +486,7 @@ function restore(p) {
         new T.BufferAttribute(new Float32Array(a.norm), 3),
       );
     let m = add(a.name, g, a.color);
-    m.userData = { keys: a.keys, smooth: !!a.norm };
+    m.userData = { keys: a.keys, smooth: !!a.norm, block: !!a.block };
     if (a.texture) setTexture(m, a.texture);
     m.visible = a.visible;
     m.material.roughness = a.rough;
@@ -635,6 +715,7 @@ function detail() {
         let a = transform(o);
         a[k] = T.MathUtils.clamp(v, index === 2 ? 0.001 : -10000, 10000);
         setT(o, a);
+        recordPose(o);
         detail();
         dirty = true;
       };
@@ -694,7 +775,11 @@ function tools(next) {
   mode = next;
   orbit.mouseButtons.LEFT = mode === "pan" ? T.MOUSE.PAN : T.MOUSE.ROTATE;
   orbit.touches.ONE = mode === "pan" ? T.TOUCH.PAN : T.TOUCH.ROTATE;
-  $("obj").classList.toggle("on", !editMode);
+  building = next === "build";
+  $("blocks").classList.toggle("on", building);
+  $("brush").hidden = !building;
+  $("tools").hidden = building;
+  $("obj").classList.toggle("on", !editMode && !building);
   $("mesh").classList.toggle("on", editMode);
   let bar = $("tools");
   bar.replaceChildren();
@@ -722,11 +807,13 @@ function tools(next) {
     b.onclick = () => (id === "add" ? addMenu() : tools(id));
     bar.append(b);
   }
-  $("hint").textContent = editMode
-    ? "Ketuk mesh untuk mengedit"
-    : mode === "pick"
-      ? "Seret untuk orbit   ·   Cubit untuk zoom"
-      : list.find((a) => a[0] === mode)?.[2];
+  $("hint").textContent = building
+    ? "Ketuk lantai atau sisi blok"
+    : editMode
+      ? "Ketuk mesh untuk mengedit"
+      : mode === "pick"
+        ? "Seret untuk orbit   ·   Cubit untuk zoom"
+        : list.find((a) => a[0] === mode)?.[2];
   select(selected);
 }
 $("mesh").onclick = () => {
@@ -764,7 +851,10 @@ $("add2").onclick = addMenu;
 gizmo.addEventListener("dragging-changed", (e) => {
   orbit.enabled = !e.value;
   if (e.value) before();
-  else detail();
+  else {
+    recordPose(selected);
+    detail();
+  }
 });
 let down = null,
   multi = false,
@@ -805,6 +895,7 @@ canvas.addEventListener("pointerup", (e) => {
     nodes().filter((x) => x.visible),
     false,
   )[0];
+  if (building) return useBrush(ray, p);
   select(p?.object);
   if (!editMode || !p) return;
   let arr = selected.geometry.attributes.position.array,
@@ -931,19 +1022,26 @@ $("persp").onclick = () =>
       },
     ]),
   ]);
+let poseBuffer = null;
 let ruler = $("ruler");
-for (let i = 0; i <= 120; i += 20) {
-  let t = document.createElement("span");
-  t.textContent = i;
-  $("ticks").append(t);
+function ticks() {
+  $("ticks").replaceChildren();
+  $("rate").querySelector("span").textContent = fps + " fps";
+  for (let step = 0; step <= 6; step++) {
+    let i = Math.round((step * endFrame) / 6);
+    let t = document.createElement("span");
+    t.textContent = i;
+    $("ticks").append(t);
+  }
 }
+ticks();
 function timeline() {
   $("frame").textContent = frame;
-  $("needle").style.left = frame / 1.2 + "%";
+  $("needle").style.left = (frame * 100) / endFrame + "%";
   $("keys").replaceChildren();
   for (let k of selected?.userData.keys || []) {
     let b = document.createElement("b");
-    b.style.left = k.f / 1.2 + "%";
+    b.style.left = (k.f * 100) / endFrame + "%";
     $("keys").append(b);
   }
   $("key").classList.toggle(
@@ -954,7 +1052,8 @@ function timeline() {
 function sample(ks, f) {
   let b = ks.find((k) => k.f >= f) || ks.at(-1),
     a = ks.filter((k) => k.f <= f).at(-1) || b,
-    t = W.ease((f - a.f) / (b.f - a.f || 1));
+    x = (f - a.f) / (b.f - a.f || 1),
+    t = linear ? x : W.ease(x);
   return a.v.map((x, i) => x + (b.v[i] - x) * t);
 }
 function seek(f) {
@@ -991,7 +1090,7 @@ let t0;
 $("play").onclick = () => {
   if (running) return stop();
   running = true;
-  t0 = performance.now() - ((frame === 120 ? 0 : frame) * 1000) / 24;
+  t0 = performance.now() - ((frame === endFrame ? 0 : frame) * 1000) / fps;
   $("play").innerHTML = icon("pause");
   refresh();
 };
@@ -1005,9 +1104,9 @@ function scrub(e) {
   let r = ruler.getBoundingClientRect();
   seek(
     T.MathUtils.clamp(
-      Math.round(((e.clientX - r.left) / r.width) * 120),
+      Math.round(((e.clientX - r.left) / r.width) * endFrame),
       0,
-      120,
+      endFrame,
     ),
   );
   detail();
@@ -1020,8 +1119,9 @@ ruler.onpointermove = (e) => {
   if (ruler.hasPointerCapture(e.pointerId)) scrub(e);
 };
 function loop(now) {
+  navigate(now);
   if (running) {
-    let f = Math.floor((now - t0) * 0.024) % 121;
+    let f = Math.floor((Math.max(0, now - t0) * fps) / 1000) % (endFrame + 1);
     if (f !== frame) seek(f);
   }
   if (dirty) {
@@ -1066,7 +1166,13 @@ function validate(p) {
     !Array.isArray(p.objects) ||
     typeof p.project !== "string" ||
     !Number.isFinite(p.power) ||
+    ![12, 24, 30, 60].includes(p.fps ?? 24) ||
+    !Number.isInteger(p.endFrame ?? 120) ||
+    (p.endFrame ?? 120) < 1 ||
+    (p.endFrame ?? 120) > 1200 ||
     !Number.isInteger(p.frame) ||
+    p.frame < 0 ||
+    p.frame > (p.endFrame ?? 120) ||
     p.objects.length > 1000
   )
     throw Error();
@@ -1085,7 +1191,14 @@ function validate(p) {
         (typeof o.texture !== "string" ||
           !/^data:image\/(png|jpeg|webp);base64,/.test(o.texture))) ||
       !Array.isArray(o.keys) ||
-      !o.keys.every((k) => Number.isInteger(k.f) && arr(k.v, 9))
+      !o.keys.every(
+        (k, i) =>
+          Number.isInteger(k.f) &&
+          k.f >= 0 &&
+          k.f <= (p.endFrame ?? 120) &&
+          (!i || k.f > o.keys[i - 1].f) &&
+          arr(k.v, 9),
+      )
     )
       throw Error();
   return p;
@@ -1161,6 +1274,21 @@ $("input").onchange = async (e) => {
 $("file").onclick = () =>
   popup("Proyek", [
     [
+      "Contoh · Kibo menyapa",
+      "clapperboard",
+      () => {
+        before();
+        restore({ project: "Kibo", frame: 0, power: 2.25, objects: [] });
+        editMode = false;
+        selected = robot();
+        greet();
+        home();
+        tools("pick");
+        outline.visible = false;
+        $("play").click();
+      },
+    ],
+    [
       "Buat proyek kosong",
       "file-plus",
       () => {
@@ -1228,9 +1356,9 @@ async function saveGLB() {
         positions = [],
         scales = [],
         rotations = [];
-      for (let f = keys[0].f; f <= keys.at(-1).f; f++) {
+      for (let f = 0; f <= endFrame; f++) {
         let values = sample(keys, f);
-        times.push(f / 24);
+        times.push(f / fps);
         positions.push(...values.slice(0, 3));
         scales.push(...values.slice(6, 9));
         rotations.push(
@@ -1271,6 +1399,7 @@ $("export").onclick = () =>
   popup(
     "Ekspor",
     [
+      ["Video animasi (.webm)", "video", film],
       [
         "Model OBJ",
         "box",
@@ -1316,10 +1445,15 @@ $("help").onclick = () =>
   popup(
     "Kontrol Sela 3D",
     [],
-    "<p>Ketuk objek, lalu pilih Geser, Rotasi atau Skala. Tarik sumbu berwarna untuk mengubahnya. Geser latar untuk orbit, gunakan dua jari untuk pan dan zoom.</p><p>Mesh · Pilih titik, sisi atau bidang segitiga. Ketuk model lalu masukkan jarak lokal. Ekstrusi menambah dinding baru.</p><p>Animasi · Tekan berlian di awal, geser waktu, ubah objek, lalu tekan berlian lagi. Tekan putar untuk melihat hasil.</p><p>Keyboard · G geser, R rotasi, S skala, F fokus, I keyframe, Ctrl+Z undo, Ctrl+S simpan.</p>",
+    "<p>Ketuk objek, lalu pilih Geser, Rotasi atau Skala. Tarik sumbu berwarna untuk mengubahnya. Geser latar untuk orbit, gunakan dua jari untuk pan dan zoom.</p><p>Blok · Ketuk lantai, lalu ketuk sisi blok untuk menyusun. Pilih kuas atau penghapus untuk mengubah blok.</p><p>Joystick · Ketuk Kamera untuk menggerakkan objek. Gunakan WASD dan Q/E untuk naik atau turun. Auto menulis pose setelah perubahan.</p><p>Mesh · Pilih titik, sisi atau bidang segitiga. Ketuk model lalu masukkan jarak lokal. Ekstrusi menambah dinding baru.</p><p>Animasi · Tekan berlian di awal, geser waktu, ubah objek, lalu tekan berlian lagi. Tekan putar untuk melihat hasil.</p><p>Keyboard · G geser, R rotasi, T skala, F fokus, I keyframe, Ctrl+Z undo, Ctrl+S simpan.</p>",
   );
 window.onkeydown = (e) => {
-  if (e.target.tagName === "INPUT" || dialog.open) return;
+  if (["INPUT", "SELECT"].includes(e.target.tagName) || dialog.open) return;
+  if (!e.ctrlKey && !e.metaKey && /^(Key[WASDQE])$/.test(e.code)) {
+    e.preventDefault();
+    if (!e.repeat) keysDown.add(e.code);
+    return;
+  }
   let k = e.key.toLowerCase();
   let id =
     e.ctrlKey || e.metaKey
@@ -1327,7 +1461,7 @@ window.onkeydown = (e) => {
       : {
           g: "translate",
           r: "rotate",
-          s: "scale",
+          t: "scale",
           f: "focus",
           i: "key",
           delete: "del",
@@ -1358,7 +1492,7 @@ function openRecipe(link) {
   before();
   editMode = false;
   restore({ project: recipe.name, frame: 0, power: 2.25, objects: [] });
-  for (const obj of recipe.objects) {
+  for (const [i, obj] of recipe.objects.entries()) {
     const m = add(
       obj.name,
       geometry(read(W.create(shapes.indexOf(obj.shape)))),
@@ -1367,18 +1501,467 @@ function openRecipe(link) {
     );
     m.scale.fromArray(obj.scale);
     m.rotation.set(...obj.rotation.map(T.MathUtils.degToRad));
+    const track = recipe.motion?.find((t) => t.object === i);
+    if (track) {
+      m.userData.keys = track.keys.map((k) => ({
+        f: k.frame,
+        v: [
+          ...(k.position || obj.position),
+          ...(k.rotation || obj.rotation).map(T.MathUtils.degToRad),
+          ...(k.scale || obj.scale),
+        ],
+      }));
+      setT(m, sample(m.userData.keys, 0));
+    }
   }
   home();
   tools("pick");
   $("focus").click();
-  select(nodes()[0]);
+  select(nodes()[recipe.motion?.[0].object ?? 0]);
   toast("Adegan MCP dibuka");
 }
+// Blok, kontrol gerak, dan tombol pintas
+let brush = "place",
+  size = 1;
+$("blocks").onclick = () => {
+  editMode = false;
+  tools("build");
+};
+for (const id of ["place", "paint", "erase"])
+  $(id).onclick = () => {
+    $(brush).classList.remove("on");
+    brush = id;
+    $(id).classList.add("on");
+    $("hint").textContent = {
+      place: "Ketuk lantai atau sisi blok",
+      paint: "Ketuk blok untuk mewarnai",
+      erase: "Ketuk blok untuk menghapus",
+    }[id];
+  };
+$("blockSize").onclick = () => {
+  size = size === 2 ? 0.5 : size * 2;
+  $("blockSize").textContent = size + "×";
+};
+function useBrush(ray, p) {
+  if (brush !== "place") {
+    if (!p?.object.userData.block)
+      return toast("Ketuk blok yang dibuat di mode Blok");
+    before();
+    if (brush === "paint") {
+      p.object.material.color.set($("pigment").value);
+      select(p.object);
+    } else {
+      dispose(p.object);
+      select(null);
+    }
+    return;
+  }
+  let point = new V(),
+    axis = -1,
+    plane = 0;
+  if (p) {
+    const n = p.face.normal
+      .clone()
+      .applyNormalMatrix(new T.Matrix3().getNormalMatrix(p.object.matrixWorld));
+    if (n.dot(ray.ray.direction) > 0) n.negate();
+    point.copy(p.point).addScaledVector(n, size * 0.501);
+    if (p.object.userData.block) {
+      axis = n.toArray().findIndex((x) => Math.abs(x) > 0.9999);
+      if (axis >= 0)
+        plane = p.point.getComponent(axis) + (n.getComponent(axis) * size) / 2;
+    }
+  } else if (!ray.ray.intersectPlane(new T.Plane(new V(0, 1, 0), 0), point))
+    return toast("Arahkan kamera ke lantai");
+  const snap = (v) => size * (Math.floor(v / size) + 0.5);
+  point.set(snap(point.x), Math.max(size * 0.5, snap(point.y)), snap(point.z));
+  if (axis >= 0) point.setComponent(axis, plane);
+  if (point.y < size / 2 - 0.001)
+    return toast("Blok tidak bisa di bawah lantai");
+  if (Math.max(Math.abs(point.x), Math.abs(point.z)) > 60)
+    return toast("Pilih lokasi lebih dekat");
+  const box = new T.Box3().setFromCenterAndSize(
+    point,
+    new V().setScalar(size - 0.002),
+  );
+  if (
+    nodes().some(
+      (o) =>
+        o.userData.block &&
+        o.visible &&
+        box.intersectsBox(new T.Box3().setFromObject(o)),
+    )
+  )
+    return toast("Ruang ini sudah terisi");
+  if (nodes().length >= 1000) return toast("Maksimal 1.000 objek");
+  before();
+  const mesh = add(
+    "Blok " + (nodes().length + 1),
+    geometry(read(W.create(0))),
+    $("pigment").value,
+    point.toArray(),
+  );
+  mesh.scale.setScalar(size * 0.5);
+  mesh.userData.block = true;
+  select(mesh);
+}
+const keysDown = new Set(),
+  stick = $("stick");
+let moveObject = false,
+  lastTick = 0,
+  activeObject = null,
+  dx = 0,
+  dz = 0,
+  lift = 0;
+function finishMove() {
+  if (activeObject && activeObject.parent === world) {
+    recordPose(activeObject);
+    if (activeObject === selected) detail();
+  }
+  activeObject = null;
+}
+function releasePad() {
+  dx = dz = lift = 0;
+  keysDown.clear();
+  stick.firstElementChild.style.transform = "";
+  finishMove();
+}
+window.addEventListener("keyup", (e) => keysDown.delete(e.code));
+window.addEventListener("blur", releasePad);
+$("padToggle").onclick = () => {
+  releasePad();
+  $("pad").hidden = !$("pad").hidden;
+  $("padToggle").classList.toggle("on", !$("pad").hidden);
+};
+$("target").onclick = () => {
+  releasePad();
+  moveObject = !moveObject;
+  $("target").classList.toggle("on", moveObject);
+  $("target").textContent = moveObject ? "Objek" : "Kamera";
+  if (moveObject && !selected) toast("Pilih objek untuk digerakkan");
+};
+function bindPad(el, update, reset) {
+  let pointer = null;
+  el.onpointerdown = (e) => {
+    if (pointer !== null || e.button !== 0) return;
+    e.preventDefault();
+    pointer = e.pointerId;
+    el.setPointerCapture(pointer);
+    update(e);
+  };
+  el.onpointermove = (e) => {
+    if (e.pointerId === pointer) update(e);
+  };
+  el.onlostpointercapture =
+    el.onpointercancel =
+    el.onpointerup =
+      (e) => {
+        if (pointer !== e.pointerId) return;
+        pointer = null;
+        reset();
+        if (!dx && !dz && !lift) finishMove();
+      };
+}
+bindPad(
+  stick,
+  (e) => {
+    const r = stick.getBoundingClientRect(),
+      x = e.clientX - r.left - r.width * 0.5,
+      z = e.clientY - r.top - r.height * 0.5,
+      limit = r.width * 0.34,
+      max = Math.max(limit, Math.hypot(x, z));
+    dx = x / max;
+    dz = z / max;
+    stick.firstElementChild.style.transform =
+      "translate(" + dx * limit + "px," + dz * limit + "px)";
+  },
+  () => {
+    dx = dz = 0;
+    stick.firstElementChild.style.transform = "";
+  },
+);
+for (const [id, d] of [
+  ["rise", 1],
+  ["fall", -1],
+])
+  bindPad(
+    $(id),
+    () => (lift = d),
+    () => (lift = 0),
+  );
+function navigate(now) {
+  const dt = Math.min(0.05, (now - lastTick) / 1000);
+  lastTick = now;
+  if (dialog.open) {
+    releasePad();
+    return;
+  }
+  const down = (k) => Number(keysDown.has("Key" + k));
+  const x = dx + down("D") - down("A"),
+    z = dz + down("S") - down("W"),
+    y = lift + down("E") - down("Q");
+  if (Math.hypot(x, y, z) < 0.06) {
+    finishMove();
+    return;
+  }
+  const forward = camera.getWorldDirection(new V());
+  forward.y = 0;
+  forward.normalize();
+  const shift = new V()
+    .crossVectors(forward, camera.up)
+    .multiplyScalar(x)
+    .addScaledVector(forward, -z);
+  shift.y = y;
+  shift
+    .clampLength(0, 1)
+    .multiplyScalar(
+      dt *
+        (moveObject
+          ? 2.6
+          : Math.min(
+              16,
+              Math.max(2, camera.position.distanceTo(orbit.target) * 0.52),
+            )),
+    );
+  if (moveObject) {
+    if (!selected?.visible) return;
+    if (activeObject !== selected) {
+      finishMove();
+      before();
+      activeObject = selected;
+    }
+    selected.position.add(shift);
+  } else {
+    camera.position.add(shift);
+    orbit.target.add(shift);
+    orbit.update();
+  }
+  dirty = true;
+}
+
+// Pose, durasi, dan rekaman
+function putKey(o, f, v) {
+  const ks = o.userData.keys,
+    old = ks.find((k) => k.f === f);
+  if (old) old.v = v;
+  else {
+    ks.push({ f, v });
+    ks.sort((a, b) => a.f - b.f);
+  }
+}
+function recordPose(o) {
+  if (autoKey && o) {
+    putKey(o, frame, transform(o));
+    timeline();
+  }
+}
+$("auto").onclick = () => {
+  autoKey = !autoKey;
+  $("auto").classList.toggle("on", autoKey);
+  toast(autoKey ? "Auto aktif · Ubah pose untuk merekam" : "Auto nonaktif");
+};
+function jump(dir) {
+  const ks = selected?.userData.keys || [];
+  const next =
+    dir > 0
+      ? ks.find((k) => k.f > frame)
+      : ks.filter((k) => k.f < frame).at(-1);
+  stop();
+  seek(next?.f ?? (dir > 0 ? endFrame : 0));
+  detail();
+}
+$("nextKey").onclick = () => jump(1);
+$("prevKey").onclick = () => jump(-1);
+$("motion").onclick = $("rate").onclick = () => {
+  stop();
+  const s = selected;
+  popup(
+    "Studio animasi",
+    [],
+    `<div class="studio">
+ <h3>Gerak instan</h3><div id="picked"></div>
+ <div class="presets"><button id="spin">↻ Putar</button><button id="hop">↟ Lompat</button><button id="float">↕ Apung</button><button id="sway">↔ Ayun</button></div>
+ <small>Gerakan mengisi satu putaran timeline. Urungkan untuk mengembalikan pose sebelumnya.</small>
+ <div class="presets poseTools"><button id="copyPose">Salin pose</button><button id="pastePose">Tempel pose</button></div>
+ <h3>Timeline</h3>
+ <div class="timing"><label>Frame akhir<input id="duration" type="number" min="1" max="1200" step="1" value="${endFrame}"></label>
+ <label>FPS<select id="fps">${[12, 24, 30, 60].map((f) => "<option " + (f === fps ? "selected" : "") + ">" + f + "</option>").join("")}</select></label>
+ <label>Transisi<select id="easing"><option value="ease">Halus</option><option value="linear">Linear</option></select></label></div>
+ <p id="durationHint"></p><button class="cta" id="applyTiming">Terapkan timeline</button></div>`,
+  );
+  $("picked").textContent = s
+    ? s.name + " · " + s.userData.keys.length + " keyframe"
+    : "Pilih satu objek untuk menambah gerakan";
+  $("copyPose").disabled = !s;
+  $("pastePose").disabled = !s || !poseBuffer;
+  $("copyPose").onclick = () => {
+    poseBuffer = transform(s);
+    dialog.close();
+    toast("Pose disalin · Pilih frame tujuan");
+  };
+  $("pastePose").onclick = () => {
+    before();
+    setT(s, poseBuffer);
+    putKey(s, frame, [...poseBuffer]);
+    dialog.close();
+    timeline();
+    detail();
+    dirty = true;
+    toast("Pose ditempel sebagai keyframe");
+  };
+  $("easing").value = linear ? "linear" : "ease";
+  const duration = () =>
+    ($("durationHint").textContent =
+      "Durasi " +
+      (Number($("duration").value) / Number($("fps").value)).toFixed(2) +
+      " detik");
+  $("duration").oninput = $("fps").onchange = duration;
+  duration();
+  $("applyTiming").onclick = () => {
+    const end = $("duration").valueAsNumber;
+    if (!Number.isInteger(end) || end < 1 || end > 1200)
+      return ($("durationHint").textContent = "Pilih 1 sampai 1.200 frame.");
+    if (nodes().some((o) => o.userData.keys.some((k) => k.f > end)))
+      return ($("durationHint").textContent =
+        "Ada keyframe setelah frame akhir. Pindahkan atau hapus dahulu.");
+    before();
+    fps = +$("fps").value;
+    endFrame = end;
+    linear = $("easing").value === "linear";
+    ticks();
+    seek(Math.min(frame, endFrame));
+    detail();
+    dialog.close();
+  };
+  for (const name of ["hop", "float", "spin", "sway"]) {
+    const btn = $(name);
+    btn.disabled = !s || endFrame < 4;
+    btn.onclick = () => {
+      before();
+      dialog.close();
+      const origin = transform(s);
+      s.userData.keys = [];
+      const length = name === "spin" ? Math.min(60, endFrame) : 4;
+      for (let i = 0; i <= length; i++) {
+        let t = i / length,
+          v = origin.slice();
+        if (name === "spin") v[4] += t * Math.PI * 2;
+        if (name === "hop") {
+          v[1] += [0, 1.5, 2, 1.5, 0][i];
+        }
+        if (name === "float") v[1] += [0, 0.45, 0.9, 0.45, 0][i];
+        if (name === "sway") v[5] += [0, -0.66, 0, 0.66, 0][i];
+        putKey(s, Math.round(t * endFrame), v);
+      }
+      seek(0);
+      detail();
+      $("play").click();
+    };
+  }
+};
+async function film() {
+  if (
+    !window.MediaRecorder ||
+    !canvas.captureStream ||
+    !MediaRecorder.isTypeSupported("video/webm")
+  )
+    return toast("WebM tidak tersedia di perangkat ini. Pilih GLB.");
+  stop();
+  releasePad();
+  const at = frame,
+    oldOutline = outline?.visible,
+    bg = scene.background;
+  let stream,
+    rec,
+    aborted = false;
+  const chunks = [];
+  popup(
+    "Rekam animasi",
+    [],
+    '<p>Jaga jendela ini tetap terbuka selama perekaman.</p><progress id="progress" max="1" value="0"></progress><button id="cancelFilm">Batalkan</button>',
+  );
+  const cancel = () => {
+    aborted = true;
+    if (rec?.state === "recording") rec.stop();
+  };
+  $("cancelFilm").onclick = () => dialog.close();
+  // A popup opened from the export menu can receive the previous close event.
+  await new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+  if (!dialog.open) return;
+  dialog.addEventListener("close", cancel, { once: true });
+  try {
+    if (aborted) return;
+    helper.visible = grid.visible = false;
+    if (outline) outline.visible = false;
+    clearHit();
+    scene.background = new T.Color(prefs.floor);
+    stream = canvas.captureStream(fps);
+    rec = new MediaRecorder(stream, {
+      mimeType: "video/webm",
+      videoBitsPerSecond: 4500000,
+    });
+    rec.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    const finished = new Promise((res, rej) => {
+      rec.onstop = res;
+      rec.onerror = rej;
+    });
+    rec.start(500);
+    const start = performance.now();
+    await new Promise((resolve) => {
+      function draw(now) {
+        const t = Math.min(1, ((now - start) * fps) / (1000 * endFrame));
+        if (
+          aborted ||
+          !dialog.open ||
+          rec.state !== "recording" ||
+          chunks.reduce((n, c) => n + c.size, 0) >
+            (window.Sela ? 23000000 : 160000000)
+        ) {
+          aborted = true;
+          resolve();
+          return;
+        }
+        seek(Math.round(t * endFrame));
+        renderer.render(scene, camera);
+        $("progress").value = t;
+        if (t >= 1) resolve();
+        else requestAnimationFrame(draw);
+      }
+      draw(start);
+    });
+    if (rec.state === "recording") rec.stop();
+    await finished;
+    if (!aborted && chunks.length)
+      download(
+        project + ".webm",
+        new Blob(chunks, { type: "video/webm" }),
+        "video/webm",
+      );
+    else toast("Rekaman dihentikan");
+  } catch {
+    toast("Perekaman gagal. Coba ekspor GLB.");
+  } finally {
+    dialog.removeEventListener("close", cancel);
+    stream?.getTracks().forEach((t) => t.stop());
+    if (dialog.open) dialog.close();
+    scene.background = bg;
+    helper.visible = true;
+    grid.visible = prefs.grid;
+    if (outline) outline.visible = oldOutline;
+    seek(at);
+    detail();
+  }
+}
+
 setup({ applyPrefs, openRecipe, refresh, toast });
 if (innerWidth <= 820) $("inspector").hidden = true;
 home();
 resize();
 selected = robot();
+greet();
 tools("pick");
 outline.visible = false;
 loop(0);

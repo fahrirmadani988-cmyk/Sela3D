@@ -1,21 +1,27 @@
 <!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; img-src blob: data:; font-src data:; connect-src blob: data: https://sela3d.vercel.app">
-<title>Sela 3D</title><style>/*STYLE*/</style>
+<title>Sela 3D V3</title><style>/*STYLE*/</style>
 <body><header>
-<div class="brand"><svg width="29" height="30" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0 31 8 22 13 16 10 9 14 1 9Z M1 11 16 19 31 11 31 20 16 29 1 21Z"/></svg><b>Sela<span>3D</span></b></div>
+<div class="brand"><svg width="29" height="30" viewBox="0 0 32 32"><path fill="currentColor" d="M16 0 31 8 22 13 16 10 9 14 1 9Z M1 11 16 19 31 11 31 20 16 29 1 21Z"/></svg><b>Sela<span>3D</span></b><small>V3</small></div>
 <button id="file"><i data-lucide="folder"></i><span id="project">Kibo</span><i data-lucide="chevron-down"></i></button>
-<div class="tabs"><button id="obj" class="on">Objek</button><button id="mesh">Mesh</button></div>
-<div class="right"><button id="prefs" aria-label="Pengaturan" title="Pengaturan"><i data-lucide="settings-2"></i></button><button id="account" title="Akun"><i data-lucide="circle-user-round"></i><span>Tamu</span></button><button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button><button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button><button id="save" title="Simpan proyek"><i data-lucide="save"></i></button><button id="export" class="cta" title="Ekspor"><i data-lucide="upload"></i><span>Ekspor</span></button></div>
+<div class="tabs"><button id="obj" class="on">Objek</button><button id="blocks">Blok</button><button id="mesh">Mesh</button><button id="motion">Animasi</button></div>
+<div class="right"><button id="mcp" title="Log MCP"><i data-lucide="activity"></i><span>MCP</span></button><button id="prefs" aria-label="Pengaturan" title="Pengaturan"><i data-lucide="settings-2"></i></button><button id="account" title="Akun"><i data-lucide="circle-user-round"></i><span>Tamu</span></button><button id="undo" title="Urungkan"><i data-lucide="undo-2"></i></button><button id="redo" title="Ulangi"><i data-lucide="redo-2"></i></button><button id="save" title="Simpan proyek"><i data-lucide="save"></i></button><button id="export" class="cta" title="Ekspor"><i data-lucide="upload"></i><span>Ekspor</span></button></div>
 </header>
 <main><section id="viewport"><canvas id="view"></canvas>
 <div class="camera"><button id="persp">Perspektif <i data-lucide="chevron-down"></i></button><span id="stat"></span></div>
 <div id="tools" class="panel"></div>
-<div id="display" class="panel"><button id="grid" title="Grid" class="on"><i data-lucide="grid-3x3"></i></button><button id="wire" title="Wireframe"><i data-lucide="box"></i></button><button id="focus" title="Fokus"><i data-lucide="scan"></i></button><button id="side" title="Panel"><i data-lucide="panel-right"></i></button></div>
+<div id="display" class="panel"><button id="padToggle" title="Joystick" class="on"><i data-lucide="joystick"></i></button><button id="grid" title="Grid" class="on"><i data-lucide="grid-3x3"></i></button><button id="wire" title="Wireframe"><i data-lucide="box"></i></button><button id="focus" title="Fokus"><i data-lucide="scan"></i></button><button id="side" title="Panel"><i data-lucide="panel-right"></i></button></div>
+<div id="pad">
+ <button id="stick" title="Joystick gerak"><i></i><b></b></button>
+ <div id="lift"><button id="rise" title="Naik"><i data-lucide="chevron-up"></i></button><button id="fall" title="Turun"><i data-lucide="chevron-down"></i></button></div>
+ <button id="target" title="Ganti kendali kamera atau objek">Kamera</button>
+</div>
+<div id="brush" hidden class="panel"><button id="place" title="Susun blok" class="on"><i data-lucide="boxes"></i></button><button id="paint" title="Cat blok"><i data-lucide="paintbrush"></i></button><button id="erase" title="Hapus blok"><i data-lucide="eraser"></i></button><input type="color" id="pigment" value="#cf8965" title="Warna blok"><button id="blockSize" title="Ukuran blok">1×</button></div>
 <div id="hint"></div><button id="help" title="Panduan"><i data-lucide="circle-help"></i></button>
 </section>
 <aside id="inspector"><div class="heading">Hierarki <button id="add2" title="Tambah"><i data-lucide="plus"></i></button></div><div id="list"></div>
 <div id="detail"></div></aside></main>
-<footer><button id="start" title="Awal"><i data-lucide="skip-back"></i></button><button id="play" title="Putar"><i data-lucide="play"></i></button><button id="key" title="Tambah atau hapus keyframe"><i data-lucide="diamond-plus"></i></button><span id="frame">0</span>
-<div id="ruler"><div id="ticks"></div><div id="keys"></div><div id="needle"></div></div><span class="fps">24 fps</span></footer>
+<footer><button id="start" title="Awal"><i data-lucide="skip-back"></i></button><button id="prevKey" title="Keyframe sebelumnya"><i data-lucide="chevron-left"></i></button><button id="play" title="Putar"><i data-lucide="play"></i></button><button id="nextKey" title="Keyframe berikutnya"><i data-lucide="chevron-right"></i></button><button id="key" title="Tambah atau hapus keyframe"><i data-lucide="diamond-plus"></i></button><button id="auto" title="Rekam keyframe otomatis"><i data-lucide="circle-dot"></i><span>Auto</span></button><span id="frame">0</span>
+<div id="ruler"><div id="ticks"></div><div id="keys"></div><div id="needle"></div></div><button id="rate" title="Pengaturan animasi"><i data-lucide="clapperboard"></i><span>24 fps</span></button></footer>
 <div id="toast"></div><dialog id="dialog"><div id="content"></div></dialog><input type="file" hidden id="input">
 <script>/*CODE*/</script></body></html>

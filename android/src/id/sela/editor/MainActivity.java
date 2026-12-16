@@ -33,14 +33,14 @@ public class MainActivity extends Activity {
             });
         }
         @JavascriptInterface public void save(String name,String encoded) {
-            if(encoded.length()>33000000 || !name.matches("[A-Za-z0-9_. -]+[.](glb|obj|png|sela)"))return;
+            if(encoded.length()>33000000 || !name.matches("[A-Za-z0-9_. -]+[.](glb|obj|png|sela|webm)"))return;
             final byte[] bytes=Base64.decode(encoded,Base64.DEFAULT);
             runOnUiThread(()->{
                 if(pending!=null)return;
                 pending=bytes;
                 try{
                     Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
-                    intent.setType(name.endsWith(".png")?"image/png":"application/octet-stream");
+                    intent.setType(name.endsWith(".webm")?"video/webm":name.endsWith(".png")?"image/png":"application/octet-stream");
                     intent.putExtra(Intent.EXTRA_TITLE,name);
                     startActivityForResult(intent,9);
                 } catch(Exception ex){pending=null;notifyUser("Pemilih file tidak tersedia");}

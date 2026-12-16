@@ -1,6 +1,18 @@
-# Sela 3D
+# Sela 3D V3
 
 [Buka Sela 3D di browser](https://sela3d.vercel.app). Editor model 3D ini juga bisa dipakai offline di Windows x64 dan Android landscape. Mesin mesh ditulis dengan Rust dan dikompilasi ke WebAssembly. Three.js menampilkan viewport WebGL 2. Windows memakai jendela Rust (Tao dan Wry) dengan WebView2, Android memakai Activity Java dan Android System WebView.
+
+[Unduh versi Android dan Windows di GitHub](https://github.com/fahrirmadani988-cmyk/Sela3D/releases/tag/v3.0.0)
+
+## Coba animasi pertama
+
+Tekan **Putar** saat editor terbuka untuk melihat Kibo menyapa. Untuk mulai dari nol, buka menu folder dan pilih **Buat proyek kosong**.
+
+1. Pilih **Blok** dan ketuk lantai. Tekan sisi atau bagian atas blok untuk menyambungnya. Gunakan pilihan ukuran 0,5×, 1×, atau 2×. Kuas dan penghapus hanya mengubah blok. Pilih **Objek** untuk kembali memilih benda.
+2. Geser joystick untuk menggerakkan kamera. Tekan label **Kamera** di bawahnya untuk beralih ke **Objek**. Gunakan panah untuk naik atau turun. Di keyboard gunakan WASD, Q untuk turun dan E untuk naik. Tombol joystick di kanan atas menyembunyikan kontrol sentuh.
+3. Pilih objek. Buka **Animasi** untuk mencoba Putar, Lompat, Apung atau Ayun. Gerakan instan mengganti keyframe objek itu. Tekan Urungkan untuk memulihkannya. Panel ini juga menyediakan salin dan tempel pose.
+4. Untuk animasi manual, tekan berlian di frame awal. Aktifkan **Auto**, pindah ke frame lain, lalu ubah posisi objek dengan joystick, sumbu atau input angka. Saat gerak selesai, pose di frame itu tersimpan sebagai keyframe. Panah di sebelah tombol Putar melompat antar-keyframe.
+5. Pilih **Ekspor → Video animasi (.webm)** untuk merekam satu putaran dari sudut saat ini tanpa garis bantu. Kecepatan rekaman bergantung pada perangkat dan dukungan WebM. Biarkan editor terbuka saat merekam. Untuk menyunting lagi, simpan file .sela.
 
 ## Mulai
 
@@ -24,15 +36,19 @@ Hubungkan klien MCP ke `https://sela3d.vercel.app/mcp` dengan transport Streamab
 
 Buka tautan tersebut di browser atau tempel di **Pengaturan → MCP**. Simpan proyek lama dahulu. Tautan memuat susunan hingga 36 objek dasar. Siapa pun yang menerima tautan bisa melihat adegan itu. Alat inspect_scene membaca susunan dari tautan. Server tidak mengakses file lokal.
 
+Tekan **MCP → Uji koneksi** untuk melihat waktu, nama operasi, status, dan durasi respons server. **Demo animasi** memakai create_animation dan membuka contoh baru yang bisa diurungkan. Alat ini menerima hingga 12 trek, setiap trek berisi 2–16 keyframe berurutan pada frame 0–120. Indeks objek dimulai dari nol. Rotasi memakai derajat.
+
+Panel log menyimpan maksimal 30 aktivitas selama 30 menit di cache sementara Vercel. Catatan bisa hilang jika cache dihapus atau permintaan bersamaan menimpa rekaman. Log hanya mencakup permintaan yang menyertakan kode perangkat. Untuk klien eksternal, buka **Hubungkan log klien lain**, salin kode dan gunakan sebagai header HTTP `X-Sela-Log`. Simpan kode secara pribadi karena pemegangnya dapat melihat aktivitas itu. Aplikasi tidak menaruh argumen, kode perangkat atau isi adegan di entri log.
+
 ## Pengeditan
 
-1. Pilih objek dengan ketukan. Aktifkan geser, rotasi, atau skala lalu tarik sumbu. Pada desktop gunakan G, R, S dan F untuk fokus.
+1. Pilih objek dengan ketukan. Aktifkan geser, rotasi, atau skala lalu tarik sumbu. Pada desktop gunakan G untuk geser, R untuk rotasi, T untuk skala dan F untuk fokus.
 2. Dalam mode **Mesh**, pilih titik, sisi, segitiga, atau ekstrusi. Ketuk bagian objek, tentukan jarak lokal, lalu pilih sumbu. Ekstrusi mengikuti normal segitiga. Posisi berimpit bergerak bersama, dan normal dihitung ulang setelah edit.
 3. Di panel kanan, ganti nama, warna, tekstur gambar, kekasaran dan kekuatan cahaya. Gunakan Ctrl+Z atau Ctrl+Shift+Z untuk urungkan dan ulangi. Riwayat menyimpan 36 langkah.
-4. Untuk animasi, pilih objek dan tekan berlian pada frame 0. Pindah ke frame 60, ubah pose, lalu tekan berlian lagi. Putar animasi dengan spasi. Tekan berlian pada keyframe yang ada untuk menghapusnya. Timeline 0–120 menggunakan 24 fps.
+4. Untuk animasi, pilih objek dan tekan berlian pada frame 0. Pindah ke frame 60, ubah pose, lalu tekan berlian lagi. Putar animasi dengan spasi. Tekan berlian pada keyframe yang ada untuk menghapusnya. Timeline awal 0–120 menggunakan 24 fps. Di panel Animasi, atur frame akhir hingga 1.200, kecepatan 12, 24, 30 atau 60 fps dan transisi halus atau linear.
 5. Simpan dengan Ctrl+S atau tombol disket. File .sela menyimpan mesh, nama, properti material, tekstur, visibilitas, dan keyframe transformasi. Simpan sebelum menutup. Cadangan lokal terakhir bergantung pada ruang penyimpanan WebView.
 
-## Format dan batas versi awal
+## Format dan batas
 
 Impor geometri OBJ dan GLB statis dengan data tertanam. Hierarki impor diratakan, rig, animasi masuk, material kompleks dan UV asli tidak dipertahankan. Gambar material memakai proyeksi kotak sederhana hingga 1024 piksel. Ekspor GLB menyertakan animasi objek yang mempunyai minimal dua keyframe, OBJ menyimpan geometri pada frame saat ini, dan PNG menyimpan tampilan dengan latar transparan. Batas ukuran impor dan ekspor Android adalah 24 MB. Model impor dibatasi 600.000 vertex dan 400 mesh.
 

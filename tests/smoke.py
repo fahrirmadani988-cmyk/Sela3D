@@ -102,5 +102,37 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  assert not p.locator("#dialog").is_visible()
  assert not errors,errors
  print("Settings, MCP links & guest OK")
+ p.goto(url+'?v3')
+ tap=p.tap
+ tap("#file");p.get_by_text("Buat proyek kosong",exact=True).tap()
+ tap("#blocks")
+ n=lambda:p.locator(".line").count()
+ tap("#view",position={"x":397,"y":204})
+ assert n()==1,n()
+ tap("#view",position={"x":397,"y":204})
+ assert n()==2,n()
+ tap("#undo");assert n()==1
+ print("Block OK")
+ tap("#obj");tap("#target");tap("#auto")
+ before_move=float(p.locator(".fields input").first.input_value())
+ pad=p.locator("#stick").bounding_box()
+ p.mouse.move(pad["x"]+pad["width"]*.9,pad["y"]+pad["height"]*.5)
+ p.mouse.down();p.wait_for_timeout(450);p.mouse.up()
+ assert p.locator("#keys b").count()==1
+ assert abs(float(p.locator(".fields input").first.input_value())-before_move)>.01
+ print("joystick OK")
+ tap("#motion");p.fill("#duration","48");p.select_option("#fps","30");p.select_option("#easing","linear");tap("#applyTiming")
+ tap("#motion");tap("#hop")
+ p.wait_for_timeout(400);tap("#play");assert p.locator("#keys b").count()==5
+ tap("#start");tap("#nextKey");assert p.inner_text("#frame")=="12"
+ print("motion OK")
+ with p.expect_download() as d: tap("#save")
+ clip=json.loads(Path(d.value.path()).read_text())
+ assert clip["fps"]==30 and clip["endFrame"]==48 and clip["objects"][0]["block"]
+ tap("#export")
+ with p.expect_download(timeout=12500) as d:p.get_by_text("Video animasi (.webm)",exact=True).tap()
+ assert Path(d.value.path()).read_bytes()[:4]==bytes.fromhex('1a45dfa3')
+ print("Video WebM OK")
+ assert not errors,errors
  b.close()
  server.shutdown()
